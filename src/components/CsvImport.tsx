@@ -80,6 +80,7 @@ export function CsvImport({
   const [map, setMap] = useState<Target[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [showUnused, setShowUnused] = useState(false);
   const attrs = allAttributes(period.config, dept);
   const hasDeptAspect = period.config.aspects.some((a) => a.perDepartment);
 
@@ -94,6 +95,7 @@ export function CsvImport({
         }
         setParsed({ headers: h.headers, data: h.data, fileName: f.name });
         setMap(h.headers.map((x, i) => guess(x, h.groups[i], attrs, period)));
+        setShowUnused(false);
       },
       error: (err) => toast(err.message, "err"),
     });
@@ -112,6 +114,7 @@ export function CsvImport({
   const mapped = new Set(map);
   const missingAttrs = attrs.filter((a) => !mapped.has(`attr:${a.key}`));
   const nameIdx = map.indexOf("nama");
+  const unusedCount = map.filter((t) => !t || t === "auto").length;
 
   const commit = async () => {
     if (!parsed || nameIdx < 0) return;
@@ -187,8 +190,7 @@ export function CsvImport({
         {parsed && (
           <div className="space-y-4">
             <p className="text-sm text-zinc-600">
-              {parsed.data.length} staff ditemukan. Cek pencocokan kolom di bawah. Kolom rata-rata aspek &amp; total dari Excel tidak
-              dipakai karena dashboard menghitungnya sendiri sesuai bobot. Sel kosong di CSV <b>tidak menghapus</b> data
+              {parsed.data.length} staff ditemukan. Cek pencocokan kolom di bawah. Sel kosong di CSV <b>tidak menghapus</b> data
               yang sudah ada, jadi nilai & kesan pesan boleh di-import dari file terpisah.
             </p>
             {missingAttrs.length > 0 && (
@@ -206,7 +208,7 @@ export function CsvImport({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
-                  {parsed.headers.map((h, i) => (
+                  {parsed.headers.map((h, i) => (showUnused || (map[i] && map[i] !== "auto")) && (
                     <tr key={i} className={map[i] && map[i] !== "auto" ? "" : "text-zinc-400"}>
                       <td className="px-3 py-1.5 font-medium">{h || <i>(tanpa judul)</i>}</td>
                       <td className="max-w-56 truncate px-3 py-1.5 text-xs">{parsed.data[0]?.[i]}</td>
@@ -240,6 +242,13 @@ export function CsvImport({
                 </tbody>
               </table>
             </div>
+            {unusedCount > 0 && (
+              <button className="text-xs text-zinc-500 hover:text-brand-700 hover:underline" onClick={() => setShowUnused(!showUnused)}>
+                {showUnused
+                  ? "Sembunyikan kolom yang tidak dipakai"
+                  : `${unusedCount} kolom lain tidak dipakai (mis. No, total & rata-rata aspek yang dihitung otomatis) · tampilkan`}
+              </button>
+            )}
             <div className="flex items-center justify-between">
               <div>{nameIdx < 0 ? <Badge tone="red">Pilih kolom Nama dulu</Badge> : <Badge tone="green">{parsed.data.length} baris siap di-import</Badge>}</div>
               <div className="flex gap-2">
