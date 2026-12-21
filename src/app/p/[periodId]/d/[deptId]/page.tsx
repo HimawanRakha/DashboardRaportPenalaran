@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { api, useData } from "@/lib/client/api";
 import { allAttributes, aspectsFor, checkCompleteness, computeScore, kesanFor, kesanRequired } from "@/lib/scoring";
 import type { Department, EmailLog, Period, Score, Staff, Template } from "@/lib/types";
-import { fileUrl, fmtNum, parseNum, resolveTemplate } from "@/lib/util";
+import { fileUrl, fmtNum, parseNum, resolveTemplate, templateIdFor } from "@/lib/util";
 import { CsvImport } from "@/components/CsvImport";
 import { RaportPreview } from "@/components/RaportPreview";
 import { Badge, Empty, ErrorBox, Loading, Modal, PageHeader, Progress, toast } from "@/components/ui";
@@ -24,7 +24,7 @@ export default function DeptPeriodPage() {
       api.list<Score>("scores", { period_id: periodId }),
       api.list<EmailLog>("email_logs", { period_id: periodId, department_id: deptId }),
     ]);
-    const template = resolveTemplate(dept.template_id, await api.list<Template>("templates")) ?? null;
+    const template = resolveTemplate(templateIdFor(period, dept), await api.list<Template>("templates")) ?? null;
     const deptScores = scores.filter((s) => s.department_id === deptId);
     const list = staff
       .filter((s) => s.active || deptScores.some((x) => x.staff_id === s.id))

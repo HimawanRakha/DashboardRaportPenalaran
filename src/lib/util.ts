@@ -63,6 +63,15 @@ export const PERIOD_KIND_LABEL: Record<string, string> = {
   LAINNYA: "Lainnya",
 };
 
+/** Template pilihan untuk departemen di periode ini (pengaturan periode > pengaturan departemen). */
+export function templateIdFor(
+  period: { config: { templateMap?: Record<string, string> } } | null | undefined,
+  dept: { id: string; template_id: string | null },
+): string | null {
+  const m = period?.config.templateMap;
+  return m?.[dept.id] || m?.["*"] || dept.template_id;
+}
+
 /**
  * Template yang dipakai departemen: pilihan departemen, atau (jika belum dipilih)
  * template default = template yang paling pertama dibuat.

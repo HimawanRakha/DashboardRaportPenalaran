@@ -206,6 +206,13 @@ export function ElementProps({
           <Num label="Lebar" value={el.w} onChange={(v) => onChange({ w: v })} />
           <Num label="Tinggi" value={el.h} onChange={(v) => onChange({ h: v })} />
         </div>
+        <label className="label mt-3">Tampil hanya jika variabel terisi</label>
+        <input
+          className="input py-1 font-mono text-xs"
+          placeholder="mis. atribut.keahlian.3.nama (kosong = selalu tampil)"
+          value={el.showIf ?? ""}
+          onChange={(e) => onChange({ showIf: e.target.value.replace(/[{}\s]/g, "") || undefined }, false)}
+        />
       </div>
     </div>
   );

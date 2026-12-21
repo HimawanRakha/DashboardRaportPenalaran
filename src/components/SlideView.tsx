@@ -121,9 +121,11 @@ export function SlideView({
       {bg && (
         <img src={bg} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none" />
       )}
-      {slide.elements.map((el) => (
-        <ElementView key={el.id} el={el} ctx={ctx} scale={scale} photos={photos} />
-      ))}
+      {slide.elements
+        .filter((el) => !el.showIf || String(ctx[el.showIf] ?? "").trim())
+        .map((el) => (
+          <ElementView key={el.id} el={el} ctx={ctx} scale={scale} photos={photos} />
+        ))}
       {children}
     </div>
   );

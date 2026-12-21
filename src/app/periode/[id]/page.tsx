@@ -2,7 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api, useData } from "@/lib/client/api";
-import type { Aspect, Department, KesanType, Period, PeriodKind } from "@/lib/types";
+import type { Aspect, Department, KesanType, Period, PeriodKind, Template } from "@/lib/types";
 import { PERIOD_KIND_LABEL, uniqueKey } from "@/lib/util";
 import { AttributeList } from "@/components/AttributeList";
 import { ImageUpload } from "@/components/ImageUpload";
@@ -13,6 +13,7 @@ export default function PeriodSettingsPage() {
   const router = useRouter();
   const { data, error, loading } = useData(() => api.one<Period>("periods", id), [id]);
   const depts = useData(() => api.list<Department>("departments"), []);
+  const tpls = useData(() => api.list<Template>("templates"), []);
   const [draft, setP] = useState<Period | null>(null);
   const p = draft ?? data;
   const [dirty, setDirty] = useState(false);
@@ -27,6 +28,12 @@ export default function PeriodSettingsPage() {
   };
   const setAspects = (aspects: Aspect[]) => set({ config: { ...p!.config, aspects } });
   const setKesan = (kesanTypes: KesanType[]) => set({ config: { ...p!.config, kesanTypes } });
+  const setTemplateMap = (key: string, value: string) => {
+    const next = { ...(p!.config.templateMap ?? {}) };
+    if (value) next[key] = value;
+    else delete next[key];
+    set({ config: { ...p!.config, templateMap: next } });
+  };
   const setDeptWeights = (deptWeights: Record<string, Record<string, number>>) => set({ config: { ...p!.config, deptWeights } });
 
   const usedKeys = useMemo(
@@ -105,6 +112,45 @@ export default function PeriodSettingsPage() {
                 Periode aktif
               </label>
             </div>
+          </section>
+
+          <section className="card p-5">
+            <h2 className="mb-1 font-semibold">Template raport periode ini</h2>
+            <p className="mb-4 text-xs text-zinc-500">
+              Mis. untuk periode Final pilih &quot;Template Raport FINAL&quot;. Kalau dibiarkan, tiap departemen memakai template yang dipilih di
+              halaman Departemen.
+            </p>
+            <div className="mb-3 max-w-md">
+              <label className="label">Semua departemen</label>
+              <select className="input" value={p.config.templateMap?.["*"] ?? ""} onChange={(e) => setTemplateMap("*", e.target.value)}>
+                <option value="">Ikuti pengaturan departemen</option>
+                {tpls.data?.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <details className="text-sm" open={Object.keys(p.config.templateMap ?? {}).some((k) => k !== "*")}>
+              <summary className="cursor-pointer text-xs text-zinc-500 hover:text-brand-700">Pengecualian per departemen (mis. Atlet BSO)</summary>
+              <div className="mt-3 grid gap-2 md:grid-cols-2">
+                {[...(depts.data ?? [])]
+                  .sort((a, b) => a.sort - b.sort)
+                  .map((d) => (
+                    <div key={d.id} className="flex items-center gap-2">
+                      <span className="w-40 shrink-0 truncate text-xs">{d.name}</span>
+                      <select className="input py-1 text-xs" value={p.config.templateMap?.[d.id] ?? ""} onChange={(e) => setTemplateMap(d.id, e.target.value)}>
+                        <option value="">Sama seperti di atas</option>
+                        {tpls.data?.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+              </div>
+            </details>
           </section>
 
           <section className="card p-5">

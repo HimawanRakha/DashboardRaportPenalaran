@@ -24,7 +24,8 @@ export async function beforeInsert(table: TableName, row: Record<string, unknown
     const all = await db().list<Period>("periods");
     const latest = all.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     // periode baru menyalin pengaturan periode terakhir (atribut, kesan, pengantar, ketua, email)
-    row.config ??= latest?.config ?? DEFAULT_CONFIG;
+    // salin pengaturan periode terakhir, kecuali template khusus periode (mis. template FINAL)
+    row.config ??= latest?.config ? { ...latest.config, templateMap: undefined } : DEFAULT_CONFIG;
     row.pengantar ??= latest?.pengantar ?? DEFAULT_PENGANTAR;
     row.ketua_nama ??= latest?.ketua_nama ?? "";
     row.ketua_jabatan ??= latest?.ketua_jabatan ?? "Ketua UKM";

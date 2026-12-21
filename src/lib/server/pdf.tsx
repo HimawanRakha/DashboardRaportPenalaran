@@ -153,7 +153,7 @@ export async function renderRaportPdf(opts: {
         return (
           <Page key={sl.id} size={[pageW, pageH]} style={{ position: "relative", backgroundColor: "#ffffff" }}>
             {bg && <Image src={bg} style={{ position: "absolute", left: 0, top: 0, width: pageW, height: pageH }} />}
-            {sl.elements.map(renderEl)}
+            {sl.elements.filter((el) => !el.showIf || String(ctx[el.showIf] ?? "").trim()).map(renderEl)}
           </Page>
         );
       })}

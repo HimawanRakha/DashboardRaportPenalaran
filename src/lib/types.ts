@@ -28,6 +28,8 @@ export type PeriodConfig = {
   /** Bobot khusus per departemen: deptId -> (aspectKey -> bobot %).
    *  Aspek yang tidak ada / bobot 0 = tidak dinilai untuk departemen itu (mis. Atlet BSO). */
   deptWeights?: Record<string, Record<string, number>>;
+  /** Template khusus periode ini: "*" = semua departemen, atau per deptId (mis. template FINAL). */
+  templateMap?: Record<string, string>;
 };
 
 export type PeriodKind = "Q1" | "Q2" | "Q3" | "FINAL" | "LAINNYA";
@@ -93,7 +95,16 @@ export type EmailLog = {
 
 export type FontKey = "Poppins" | "Montserrat" | "Anton" | "Bebas Neue" | "Lora";
 
-type ElBase = { id: string; x: number; y: number; w: number; h: number; rotate?: number };
+type ElBase = {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotate?: number;
+  /** Tampilkan elemen hanya jika variabel ini terisi (mis. atribut.keahlian.3.nama). */
+  showIf?: string;
+};
 
 export type TextEl = ElBase & {
   type: "text";

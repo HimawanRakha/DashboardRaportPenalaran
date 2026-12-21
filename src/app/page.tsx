@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { api, useData } from "@/lib/client/api";
 import { checkCompleteness } from "@/lib/scoring";
 import type { Department, EmailLog, Period, Score, Staff, Template } from "@/lib/types";
-import { resolveTemplate } from "@/lib/util";
+import { resolveTemplate, templateIdFor } from "@/lib/util";
 import { Badge, ErrorBox, Loading, PageHeader, Progress } from "@/components/ui";
 import { defaultPeriodId, PeriodPicker } from "@/components/PeriodPicker";
 
@@ -48,7 +48,7 @@ export default function DashboardPage() {
         if (c.missingKesan.length) missKesan++;
         if (per.data!.logs.some((l) => l.staff_id === s.id && l.status !== "failed")) sent++;
       }
-      const template = resolveTemplate(d.template_id, base.data!.templates);
+      const template = resolveTemplate(templateIdFor(period, d), base.data!.templates);
       return { d, total: staff.length, ready, missVal, missKesan, sent, template };
     });
   }, [base.data, per.data, period]);
