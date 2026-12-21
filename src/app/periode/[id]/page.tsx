@@ -2,7 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api, useData } from "@/lib/client/api";
-import type { Aspect, KesanType, Period, PeriodKind } from "@/lib/types";
+import type { Aspect, Department, KesanType, Period, PeriodKind } from "@/lib/types";
 import { PERIOD_KIND_LABEL, uniqueKey } from "@/lib/util";
 import { AttributeList } from "@/components/AttributeList";
 import { ImageUpload } from "@/components/ImageUpload";
@@ -12,6 +12,7 @@ export default function PeriodSettingsPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { data, error, loading } = useData(() => api.one<Period>("periods", id), [id]);
+  const depts = useData(() => api.list<Department>("departments"), []);
   const [draft, setP] = useState<Period | null>(null);
   const p = draft ?? data;
   const [dirty, setDirty] = useState(false);
@@ -26,6 +27,7 @@ export default function PeriodSettingsPage() {
   };
   const setAspects = (aspects: Aspect[]) => set({ config: { ...p!.config, aspects } });
   const setKesan = (kesanTypes: KesanType[]) => set({ config: { ...p!.config, kesanTypes } });
+  const setDeptWeights = (deptWeights: Record<string, Record<string, number>>) => set({ config: { ...p!.config, deptWeights } });
 
   const usedKeys = useMemo(
     () => new Set(p?.config.aspects.flatMap((a) => a.attributes.map((x) => x.key)) ?? []),
@@ -170,6 +172,74 @@ export default function PeriodSettingsPage() {
               >
                 + Tambah aspek
               </button>
+            </div>
+          </section>
+
+          <section className="card p-5">
+            <h2 className="mb-1 font-semibold">Bobot khusus per departemen</h2>
+            <p className="mb-4 text-xs text-zinc-500">
+              Untuk departemen yang dinilai dengan aspek berbeda (mis. Atlet BSO hanya PRESTATIF &amp; KEAHLIAN). Bobot 0 = aspek itu tidak
+              dinilai di departemen tersebut. Departemen yang tidak ada di sini memakai bobot umum di atas.
+            </p>
+            <div className="space-y-3">
+              {Object.entries(p.config.deptWeights ?? {}).map(([deptId, w]) => {
+                const dept = depts.data?.find((d) => d.id === deptId);
+                const sum = p.config.aspects.reduce((s, a) => s + (Number(w[a.key]) || 0), 0);
+                return (
+                  <div key={deptId} className="rounded-lg border border-zinc-200 p-4">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <span className="font-medium">{dept?.name ?? "(departemen terhapus)"}</span>
+                      <span className="flex items-center gap-2">
+                        <Badge tone={sum === 100 ? "green" : "red"}>Total {sum}%</Badge>
+                        <button
+                          className="btn-ghost px-2 text-red-500"
+                          onClick={() => {
+                            const next = { ...(p.config.deptWeights ?? {}) };
+                            delete next[deptId];
+                            setDeptWeights(next);
+                          }}
+                        >
+                          Hapus
+                        </button>
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      {p.config.aspects.map((a) => (
+                        <div key={a.key} className="w-40">
+                          <label className="label">{a.name} (%)</label>
+                          <input
+                            type="number"
+                            className="input"
+                            value={w[a.key] ?? 0}
+                            onChange={(e) =>
+                              setDeptWeights({ ...(p.config.deptWeights ?? {}), [deptId]: { ...w, [a.key]: Number(e.target.value) } })
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              <select
+                className="input max-w-sm"
+                value=""
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  const init = Object.fromEntries(p.config.aspects.map((a) => [a.key, a.weight]));
+                  setDeptWeights({ ...(p.config.deptWeights ?? {}), [e.target.value]: init });
+                }}
+              >
+                <option value="">+ Atur bobot khusus untuk departemen…</option>
+                {depts.data
+                  ?.filter((d) => !p.config.deptWeights?.[d.id])
+                  .sort((a, b) => a.sort - b.sort)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
             </div>
           </section>
 

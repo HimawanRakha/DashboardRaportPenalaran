@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api, useData } from "@/lib/client/api";
-import { allAttributes, checkCompleteness, computeScore } from "@/lib/scoring";
+import { allAttributes, aspectsFor, checkCompleteness, computeScore } from "@/lib/scoring";
 import type { Department, EmailLog, Period, Score, Staff, Template } from "@/lib/types";
 import { fileUrl, fmtNum, parseNum, resolveTemplate } from "@/lib/util";
 import { CsvImport } from "@/components/CsvImport";
@@ -156,8 +156,8 @@ export default function DeptPeriodPage() {
                 <thead>
                   <tr className="bg-zinc-50 text-xs text-zinc-500">
                     <th rowSpan={2} className="sticky left-0 z-10 min-w-48 border-b border-zinc-200 bg-zinc-50 px-3 py-2 text-left">Nama</th>
-                    {period.config.aspects.map((a) => {
-                      const n = allAttributes({ ...period.config, aspects: [a] }, dept).length;
+                    {aspectsFor(period.config, dept).map((a) => {
+                      const n = allAttributes({ ...period.config, deptWeights: undefined, aspects: [a] }, dept).length;
                       return n ? (
                         <th key={a.key} colSpan={n} className="border-b border-l border-zinc-200 px-2 py-1.5 text-center font-semibold">
                           {a.name} <span className="font-normal">({a.weight}%)</span>

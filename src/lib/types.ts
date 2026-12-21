@@ -14,7 +14,13 @@ export type Aspect = {
 
 export type KesanType = { key: string; label: string; required: boolean };
 
-export type PeriodConfig = { aspects: Aspect[]; kesanTypes: KesanType[] };
+export type PeriodConfig = {
+  aspects: Aspect[];
+  kesanTypes: KesanType[];
+  /** Bobot khusus per departemen: deptId -> (aspectKey -> bobot %).
+   *  Aspek yang tidak ada / bobot 0 = tidak dinilai untuk departemen itu (mis. Atlet BSO). */
+  deptWeights?: Record<string, Record<string, number>>;
+};
 
 export type PeriodKind = "Q1" | "Q2" | "Q3" | "FINAL" | "LAINNYA";
 

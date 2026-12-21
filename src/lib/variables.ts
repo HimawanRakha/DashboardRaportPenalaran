@@ -1,4 +1,4 @@
-import { attributesOf, computeScore } from "./scoring";
+import { aspectsFor, attributesOf, computeScore } from "./scoring";
 import type { Department, Period, PeriodConfig, Score, Staff } from "./types";
 import { fmtNum, PERIOD_KIND_LABEL } from "./util";
 
@@ -28,7 +28,7 @@ export function buildContext(
   };
   const res = computeScore(period.config, dept, score?.nilai);
   ctx.total = fmtNum(res.total);
-  for (const a of period.config.aspects) {
+  for (const a of aspectsFor(period.config, dept)) {
     const r = res.aspects.find((x) => x.key === a.key);
     ctx[`aspek.${a.key}`] = fmtNum(r?.avg ?? null);
     ctx[`bobot.${a.key}`] = `${a.weight}%`;
@@ -81,7 +81,7 @@ export function listVariables(config: PeriodConfig, dept: Pick<Department, "attr
 export function sampleContext(period: Period, dept: Department | null): Ctx {
   const nilai: Record<string, number> = {};
   let n = 84;
-  for (const a of period.config.aspects)
+  for (const a of aspectsFor(period.config, dept))
     for (const at of attributesOf(a, dept)) nilai[at.key] = 80 + ((n += 7) % 15);
   const kesan: Record<string, string> = {};
   for (const k of period.config.kesanTypes)

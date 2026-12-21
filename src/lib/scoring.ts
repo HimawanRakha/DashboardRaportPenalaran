@@ -1,13 +1,24 @@
 import type { Aspect, Attribute, Department, Period, PeriodConfig, Score, Staff } from "./types";
 
-export function attributesOf(aspect: Aspect, dept: Pick<Department, "attributes"> | null): Attribute[] {
+export type DeptLike = Pick<Department, "attributes"> & { id?: string };
+
+export function attributesOf(aspect: Aspect, dept: DeptLike | null): Attribute[] {
   return aspect.perDepartment ? dept?.attributes ?? [] : aspect.attributes;
 }
 
+/** Aspek yang berlaku untuk departemen ini, dengan bobot khusus departemen (jika diatur). */
+export function aspectsFor(config: PeriodConfig, dept: DeptLike | null): Aspect[] {
+  const custom = dept?.id ? config.deptWeights?.[dept.id] : undefined;
+  if (!custom) return config.aspects;
+  return config.aspects
+    .filter((a) => (Number(custom[a.key]) || 0) > 0)
+    .map((a) => ({ ...a, weight: Number(custom[a.key]) }));
+}
+
 /** Semua atribut yang harus dinilai untuk satu departemen (urut sesuai aspek). */
-export function allAttributes(config: PeriodConfig, dept: Pick<Department, "attributes"> | null) {
+export function allAttributes(config: PeriodConfig, dept: DeptLike | null) {
   const out: (Attribute & { aspectKey: string; aspectName: string })[] = [];
-  for (const a of config.aspects) {
+  for (const a of aspectsFor(config, dept)) {
     for (const at of attributesOf(a, dept)) out.push({ ...at, aspectKey: a.key, aspectName: a.name });
   }
   return out;
@@ -23,10 +34,10 @@ export type AspectResult = {
 
 export function computeScore(
   config: PeriodConfig,
-  dept: Pick<Department, "attributes"> | null,
+  dept: DeptLike | null,
   nilai: Record<string, number | null> | undefined,
 ) {
-  const aspects: AspectResult[] = config.aspects.map((a) => {
+  const aspects: AspectResult[] = aspectsFor(config, dept).map((a) => {
     const vals = attributesOf(a, dept)
       .map((at) => nilai?.[at.key])
       .filter((v): v is number => typeof v === "number");
@@ -55,7 +66,7 @@ export type Completeness = {
 
 export function checkCompleteness(
   period: Pick<Period, "config">,
-  dept: Pick<Department, "attributes"> | null,
+  dept: DeptLike | null,
   staff: Pick<Staff, "email" | "photo">,
   score: Pick<Score, "nilai" | "kesan"> | undefined,
 ): Completeness {
