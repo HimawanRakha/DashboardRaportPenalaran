@@ -1,9 +1,19 @@
-import type { Aspect, Attribute, Department, Period, PeriodConfig, Score, Staff } from "./types";
+import type { Aspect, Attribute, Department, KesanType, Period, PeriodConfig, Score, Staff } from "./types";
 
 export type DeptLike = Pick<Department, "attributes"> & { id?: string };
 
 export function attributesOf(aspect: Aspect, dept: DeptLike | null): Attribute[] {
   return aspect.perDepartment ? dept?.attributes ?? [] : aspect.attributes;
+}
+
+/** Jenis kesan pesan yang dipakai departemen ini (yang disembunyikan tidak ikut). */
+export function kesanFor(config: PeriodConfig, dept: DeptLike | null): KesanType[] {
+  return config.kesanTypes.filter((k) => !(dept?.id && k.hiddenFor?.includes(dept.id)));
+}
+
+/** Apakah kesan pesan ini wajib diisi untuk departemen ini. */
+export function kesanRequired(k: KesanType, dept: DeptLike | null): boolean {
+  return k.required && !(dept?.id && k.optionalFor?.includes(dept.id));
 }
 
 /** Aspek yang berlaku untuk departemen ini, dengan bobot khusus departemen (jika diatur). */
@@ -73,8 +83,8 @@ export function checkCompleteness(
   const missingValues = allAttributes(period.config, dept)
     .filter((a) => typeof score?.nilai?.[a.key] !== "number")
     .map((a) => a.name);
-  const missingKesan = period.config.kesanTypes
-    .filter((k) => k.required && !String(score?.kesan?.[k.key] ?? "").trim())
+  const missingKesan = kesanFor(period.config, dept)
+    .filter((k) => kesanRequired(k, dept) && !String(score?.kesan?.[k.key] ?? "").trim())
     .map((k) => k.label);
   const missingEmail = !/^\S+@\S+\.\S+$/.test(staff.email || "");
   const missingPhoto = !staff.photo;

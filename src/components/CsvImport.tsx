@@ -2,8 +2,8 @@
 import Papa from "papaparse";
 import { useRef, useState } from "react";
 import { api } from "@/lib/client/api";
-import { allAttributes } from "@/lib/scoring";
-import type { Attribute, Department, Period, Staff } from "@/lib/types";
+import { allAttributes, kesanFor } from "@/lib/scoring";
+import type { Attribute, Department, KesanType, Period, Staff } from "@/lib/types";
 import { norm, parseNum, uniqueKey } from "@/lib/util";
 import { Badge, Modal, toast } from "./ui";
 
@@ -37,12 +37,12 @@ function detectHeader(rows: string[][]) {
   return { headers, groups, data, nameCol };
 }
 
-function guess(h: string, group: string, attrs: Attribute[], period: Period): Target {
+function guess(h: string, group: string, attrs: Attribute[], period: Period, kesanTypes: KesanType[]): Target {
   const n = norm(h);
   if (!n) return "";
   if (["nama", "namalengkap", "name"].includes(n)) return "nama";
   if (n.includes("email")) return "email";
-  for (const k of period.config.kesanTypes) {
+  for (const k of kesanTypes) {
     if (n === norm(k.label) || (n.includes("kesan") && n.includes(norm(k.label)))) return `kesan:${k.key}`;
   }
   const exact = attrs.find((a) => norm(a.name) === n);
@@ -82,6 +82,7 @@ export function CsvImport({
   const [result, setResult] = useState<ImportResult | null>(null);
   const [showUnused, setShowUnused] = useState(false);
   const attrs = allAttributes(period.config, dept);
+  const kesanList = kesanFor(period.config, dept);
   const hasDeptAspect = period.config.aspects.some((a) => a.perDepartment);
 
   const onFile = (f: File) => {
@@ -94,7 +95,7 @@ export function CsvImport({
           return;
         }
         setParsed({ headers: h.headers, data: h.data, fileName: f.name });
-        setMap(h.headers.map((x, i) => guess(x, h.groups[i], attrs, period)));
+        setMap(h.headers.map((x, i) => guess(x, h.groups[i], attrs, period, kesanList)));
         setShowUnused(false);
       },
       error: (err) => toast(err.message, "err"),
@@ -102,8 +103,8 @@ export function CsvImport({
   };
 
   const downloadTemplate = () => {
-    const header = ["Nama", "Email", ...attrs.map((a) => a.name), ...period.config.kesanTypes.map((k) => `Kesan Pesan ${k.label}`)];
-    const rows = staff.filter((s) => s.active).map((s) => [s.name, s.email, ...attrs.map(() => ""), ...period.config.kesanTypes.map(() => "")]);
+    const header = ["Nama", "Email", ...attrs.map((a) => a.name), ...kesanList.map((k) => `Kesan Pesan ${k.label}`)];
+    const rows = staff.filter((s) => s.active).map((s) => [s.name, s.email, ...attrs.map(() => ""), ...kesanList.map(() => "")]);
     const csv = "\uFEFF" + Papa.unparse([header, ...rows]);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -228,7 +229,7 @@ export function CsvImport({
                             ))}
                           </optgroup>
                           <optgroup label="Kesan pesan">
-                            {period.config.kesanTypes.map((k) => (
+                            {kesanList.map((k) => (
                               <option key={k.key} value={`kesan:${k.key}`}>Kesan pesan {k.label}</option>
                             ))}
                           </optgroup>

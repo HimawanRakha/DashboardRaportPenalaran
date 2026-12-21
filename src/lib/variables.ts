@@ -1,4 +1,4 @@
-import { aspectsFor, attributesOf, computeScore } from "./scoring";
+import { aspectsFor, attributesOf, computeScore, kesanFor } from "./scoring";
 import type { Department, Period, PeriodConfig, Score, Staff } from "./types";
 import { fmtNum, PERIOD_KIND_LABEL } from "./util";
 
@@ -40,7 +40,9 @@ export function buildContext(
       ctx[`atribut.${a.key}.${i + 1}.nilai`] = v;
     });
   }
-  for (const k of period.config.kesanTypes) ctx[`kesan.${k.key}`] = score?.kesan?.[k.key] ?? "";
+  // kesan yang tidak dipakai departemen ini dikosongkan -> slide-nya otomatis tersembunyi
+  const used = new Set(kesanFor(period.config, dept).map((k) => k.key));
+  for (const k of period.config.kesanTypes) ctx[`kesan.${k.key}`] = used.has(k.key) ? (score?.kesan?.[k.key] ?? "") : "";
   return ctx;
 }
 

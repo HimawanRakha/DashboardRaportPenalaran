@@ -12,7 +12,15 @@ export type Aspect = {
   attributes: Attribute[];
 };
 
-export type KesanType = { key: string; label: string; required: boolean };
+export type KesanType = {
+  key: string;
+  label: string;
+  required: boolean;
+  /** Departemen yang TIDAK wajib mengisi kesan ini (mis. kesan BPH untuk Atlet BSO). */
+  optionalFor?: string[];
+  /** Departemen yang TIDAK memakai kesan ini sama sekali (kolom & slide disembunyikan). */
+  hiddenFor?: string[];
+};
 
 export type PeriodConfig = {
   aspects: Aspect[];

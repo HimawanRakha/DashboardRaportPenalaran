@@ -248,7 +248,8 @@ export default function PeriodSettingsPage() {
             <p className="mb-4 text-xs text-zinc-500">Kolom CSV untuk kesan pesan dicocokkan dengan label ini (mis. kolom &quot;Kesan Pesan Staff Ahli&quot;).</p>
             <div className="space-y-2">
               {p.config.kesanTypes.map((k, i) => (
-                <div key={k.key} className="flex items-center gap-3">
+                <div key={k.key}>
+                <div className="flex items-center gap-3">
                   <input
                     className="input py-1.5"
                     value={k.label}
@@ -266,6 +267,41 @@ export default function PeriodSettingsPage() {
                   <button className="btn-ghost px-2 text-red-500" onClick={() => setKesan(p.config.kesanTypes.filter((_, j) => j !== i))}>
                     ✕
                   </button>
+                </div>
+                {!!depts.data?.length &&
+                  (
+                    [
+                      ["hiddenFor", "Tidak dipakai untuk:"],
+                      ...(k.required ? ([["optionalFor", "Tidak wajib untuk:"]] as const) : []),
+                    ] as const
+                  ).map(([field, title]) => (
+                    <div key={field} className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-1 text-xs text-zinc-500">
+                      <span className="w-32 shrink-0">{title}</span>
+                      {[...depts.data!]
+                        .sort((a, b) => a.sort - b.sort)
+                        .map((d) => {
+                          const list = k[field] ?? [];
+                          const on = list.includes(d.id);
+                          return (
+                            <button
+                              key={d.id}
+                              type="button"
+                              className={`rounded-full border px-2 py-0.5 ${on ? "border-brand-300 bg-brand-50 text-brand-700" : "border-zinc-200 text-zinc-400 hover:text-zinc-600"}`}
+                              onClick={() =>
+                                setKesan(
+                                  p.config.kesanTypes.map((x, j) =>
+                                    j === i ? { ...x, [field]: on ? list.filter((id) => id !== d.id) : [...list, d.id] } : x,
+                                  ),
+                                )
+                              }
+                            >
+                              {on ? "✓ " : ""}
+                              {d.name}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  ))}
                 </div>
               ))}
               <button

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api, useData } from "@/lib/client/api";
-import { allAttributes, aspectsFor, checkCompleteness, computeScore } from "@/lib/scoring";
+import { allAttributes, aspectsFor, checkCompleteness, computeScore, kesanFor, kesanRequired } from "@/lib/scoring";
 import type { Department, EmailLog, Period, Score, Staff, Template } from "@/lib/types";
 import { fileUrl, fmtNum, parseNum, resolveTemplate } from "@/lib/util";
 import { CsvImport } from "@/components/CsvImport";
@@ -165,7 +165,7 @@ export default function DeptPeriodPage() {
                       ) : null;
                     })}
                     <th rowSpan={2} className="border-b border-l border-zinc-200 px-2 py-2">Total</th>
-                    {period.config.kesanTypes.map((k) => (
+                    {kesanFor(period.config, dept).map((k) => (
                       <th key={k.key} rowSpan={2} className="min-w-40 border-b border-l border-zinc-200 px-2 py-2 text-left">Kesan {k.label}</th>
                     ))}
                     <th rowSpan={2} className="border-b border-l border-zinc-200 px-2 py-2">Status</th>
@@ -201,12 +201,12 @@ export default function DeptPeriodPage() {
                         </td>
                       ))}
                       <td className="border-l border-zinc-100 px-2 text-center font-semibold">{fmtNum(res.total)}</td>
-                      {period.config.kesanTypes.map((k) => {
+                      {kesanFor(period.config, dept).map((k) => {
                         const text = score?.kesan?.[k.key] ?? "";
                         return (
                           <td key={k.key} className="border-l border-zinc-100 p-0">
                             <button
-                              className={`block h-full w-full max-w-56 px-2 py-1.5 text-left text-xs ${text ? "text-zinc-600" : k.required ? "bg-red-50 text-red-600" : "text-zinc-400"}`}
+                              className={`block h-full w-full max-w-56 px-2 py-1.5 text-left text-xs ${text ? "text-zinc-600" : kesanRequired(k, dept) ? "bg-red-50 text-red-600" : "text-zinc-400"}`}
                               onClick={() => setKesanEdit({ staff: s, key: k.key, label: k.label, text })}
                             >
                               <span className="line-clamp-2">{text || "kosong — klik untuk isi"}</span>
