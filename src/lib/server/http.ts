@@ -2,7 +2,10 @@ import "server-only";
 import { NextResponse } from "next/server";
 
 export function ok(data: unknown, init?: ResponseInit) {
-  return NextResponse.json(data, init);
+  const res = NextResponse.json(data, init);
+  // data selalu terbaru: jangan disimpan cache browser / CDN
+  res.headers.set("Cache-Control", "no-store, max-age=0");
+  return res;
 }
 
 export function fail(message: string, status = 400) {

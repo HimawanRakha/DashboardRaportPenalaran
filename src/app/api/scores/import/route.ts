@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { db } from "@/lib/server/db";
 import { fail, handle, ok } from "@/lib/server/http";
 import { upsertScore } from "@/lib/server/scores";
-import type { Staff } from "@/lib/types";
+import type { Score, Staff } from "@/lib/types";
 import { norm, uid } from "@/lib/util";
 
 type ImportRow = {
@@ -25,8 +25,13 @@ export async function POST(req: NextRequest) {
 
     const staffList = await db().list<Staff>("staff", { department_id });
     const byName = new Map(staffList.map((s) => [norm(s.name), s]));
+    const existingScores = await db().list<Score>("scores", { period_id });
     let created = 0;
     let updated = 0;
+    let nilaiChanged = 0;
+    let kesanChanged = 0;
+    const changedStaff: string[] = [];
+    const unchangedStaff: string[] = [];
 
     for (const r of rows) {
       const name = String(r.name ?? "").trim();
@@ -51,8 +56,14 @@ export async function POST(req: NextRequest) {
         updated++;
       }
       const kesan = Object.fromEntries(Object.entries(r.kesan ?? {}).filter(([, v]) => String(v).trim()));
+      const old = existingScores.find((s) => s.staff_id === staff!.id);
+      const dn = Object.entries(r.nilai ?? {}).filter(([k, v]) => old?.nilai?.[k] !== v).length;
+      const dk = Object.entries(kesan).filter(([k, v]) => String(old?.kesan?.[k] ?? "").trim() !== String(v).trim()).length;
+      nilaiChanged += dn;
+      kesanChanged += dk;
+      (dn || dk || !old ? changedStaff : unchangedStaff).push(staff.name);
       await upsertScore({ period_id, staff_id: staff.id, department_id, nilai: r.nilai ?? {}, kesan });
     }
-    return ok({ created, updated });
+    return ok({ created, updated, nilaiChanged, kesanChanged, changedStaff, unchangedStaff });
   });
 }

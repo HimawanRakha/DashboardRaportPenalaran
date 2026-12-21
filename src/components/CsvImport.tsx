@@ -7,7 +7,7 @@ import type { Attribute, Department, Period, Staff } from "@/lib/types";
 import { norm, parseNum, uniqueKey } from "@/lib/util";
 import { Badge, Modal, toast } from "./ui";
 
-type Target = "" | "nama" | "email" | `attr:${string}` | `kesan:${string}` | `new:${string}`;
+type Target = "" | "auto" | "nama" | "email" | `attr:${string}` | `kesan:${string}` | `new:${string}`;
 
 /** Cari baris judul (berisi "NAMA"). Jika baris berikutnya sub-judul (format Excel 2 baris), gabungkan. */
 function detectHeader(rows: string[][]) {
@@ -29,7 +29,12 @@ function detectHeader(rows: string[][]) {
       start = hi + 2;
     }
   }
-  return { headers, groups, data: rows.slice(start), nameCol };
+  // buang baris kosong / baris tanpa nama (mis. sisa baris di Google Sheets)
+  const data = rows.slice(start).filter((r) => {
+    const name = String(r[nameCol] ?? "").trim();
+    return name && !/^\d+([.,]\d+)?$/.test(name);
+  });
+  return { headers, groups, data, nameCol };
 }
 
 function guess(h: string, group: string, attrs: Attribute[], period: Period): Target {
@@ -54,6 +59,8 @@ function guess(h: string, group: string, attrs: Attribute[], period: Period): Ta
     return a.perDepartment && g && (g === norm(a.name) || (first.length >= 5 && g.startsWith(first)));
   });
   if (deptAspect && n !== g && !period.config.aspects.some((a) => norm(a.name) === n)) return `new:${h}`;
+  // kolom rata-rata aspek / total dari Excel: dihitung ulang otomatis oleh dashboard
+  if (period.config.aspects.some((a) => norm(a.name) === n) || n.startsWith("total")) return "auto";
   return "";
 }
 
@@ -72,6 +79,7 @@ export function CsvImport({
   const [parsed, setParsed] = useState<{ headers: string[]; data: string[][]; fileName: string } | null>(null);
   const [map, setMap] = useState<Target[]>([]);
   const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ImportResult | null>(null);
   const attrs = allAttributes(period.config, dept);
   const hasDeptAspect = period.config.aspects.some((a) => a.perDepartment);
 
@@ -137,12 +145,20 @@ export function CsvImport({
           return row;
         })
         .filter((r) => r.name && !/^\d+([.,]\d+)?$/.test(r.name));
-      const res = await api.post<{ created: number; updated: number }>("/api/scores/import", {
+      const res = await api.post<Omit<ImportResult, "emptyCols">>("/api/scores/import", {
         period_id: period.id,
         department_id: dept.id,
         rows,
       });
-      toast(`Import selesai: ${res.updated} staff diperbarui, ${res.created} staff baru`);
+      // kolom yang kosong di CSV (data lama tetap dipakai)
+      const emptyCols = finalMap
+        .map((t, i) => {
+          if (!t.startsWith("attr:") && !t.startsWith("kesan:")) return null;
+          const empty = parsed.data.filter((r) => !String(r[i] ?? "").trim()).length;
+          return empty ? { col: parsed.headers[i], empty } : null;
+        })
+        .filter((x): x is { col: string; empty: number } => !!x);
+      setResult({ ...res, emptyCols });
       setParsed(null);
       onDone();
     } catch (e) {
@@ -171,7 +187,8 @@ export function CsvImport({
         {parsed && (
           <div className="space-y-4">
             <p className="text-sm text-zinc-600">
-              {parsed.data.length} baris ditemukan. Cek pencocokan kolom di bawah. Sel kosong di CSV <b>tidak menghapus</b> data
+              {parsed.data.length} staff ditemukan. Cek pencocokan kolom di bawah. Kolom rata-rata aspek &amp; total dari Excel tidak
+              dipakai karena dashboard menghitungnya sendiri sesuai bobot. Sel kosong di CSV <b>tidak menghapus</b> data
               yang sudah ada, jadi nilai & kesan pesan boleh di-import dari file terpisah.
             </p>
             {missingAttrs.length > 0 && (
@@ -190,7 +207,7 @@ export function CsvImport({
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
                   {parsed.headers.map((h, i) => (
-                    <tr key={i} className={map[i] ? "" : "text-zinc-400"}>
+                    <tr key={i} className={map[i] && map[i] !== "auto" ? "" : "text-zinc-400"}>
                       <td className="px-3 py-1.5 font-medium">{h || <i>(tanpa judul)</i>}</td>
                       <td className="max-w-56 truncate px-3 py-1.5 text-xs">{parsed.data[0]?.[i]}</td>
                       <td className="px-3 py-1.5">
@@ -200,6 +217,7 @@ export function CsvImport({
                           onChange={(e) => setMap(map.map((m, j) => (j === i ? (e.target.value as Target) : m)))}
                         >
                           <option value="">— abaikan —</option>
+                          <option value="auto">— tidak dipakai: dihitung otomatis —</option>
                           <option value="nama">Nama</option>
                           <option value="email">Email</option>
                           <optgroup label="Nilai atribut">
@@ -234,6 +252,53 @@ export function CsvImport({
           </div>
         )}
       </Modal>
+      <Modal open={!!result} onClose={() => setResult(null)} title="Hasil import">
+        {result && (
+          <div className="space-y-3 text-sm">
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="green">{result.nilaiChanged} nilai berubah</Badge>
+              <Badge tone="green">{result.kesanChanged} kesan pesan berubah</Badge>
+              {result.created > 0 && <Badge tone="brand">{result.created} staff baru</Badge>}
+            </div>
+            {result.changedStaff.length > 0 && (
+              <p>
+                <b>Diperbarui ({result.changedStaff.length}):</b> {result.changedStaff.join(", ")}
+              </p>
+            )}
+            {result.unchangedStaff.length > 0 && (
+              <p className="text-zinc-500">
+                <b>Tidak ada perubahan ({result.unchangedStaff.length}):</b> {result.unchangedStaff.join(", ")}. Isi CSV sama dengan yang sudah
+                tersimpan. Kalau Google Sheets sudah diubah, download ulang CSV-nya dulu (File → Download → CSV).
+              </p>
+            )}
+            {result.emptyCols.length > 0 && (
+              <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <b>Kolom kosong di CSV</b> (data lama tetap dipakai, tidak dihapus):
+                <ul className="mt-1 list-disc pl-4">
+                  {result.emptyCols.map((c) => (
+                    <li key={c.col}>
+                      {c.col}: kosong untuk {c.empty} staff
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button className="btn-primary" onClick={() => setResult(null)}>OK</button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </>
   );
 }
+
+type ImportResult = {
+  created: number;
+  updated: number;
+  nilaiChanged: number;
+  kesanChanged: number;
+  changedStaff: string[];
+  unchangedStaff: string[];
+  emptyCols: { col: string; empty: number }[];
+};

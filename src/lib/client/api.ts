@@ -5,6 +5,7 @@ import type { TableName } from "../types";
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
+    cache: "no-store",
     headers: body instanceof FormData || body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
   });
