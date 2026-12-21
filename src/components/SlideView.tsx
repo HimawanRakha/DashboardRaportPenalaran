@@ -1,7 +1,16 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import type { CSSProperties, ReactNode } from "react";
-import { fitFontSize, nearestWeight } from "@/lib/fonts";
+import { fitFontSize, nearestWeight, type MeasureText } from "@/lib/fonts";
+
+let ctx2d: CanvasRenderingContext2D | null = null;
+const measureText: MeasureText = (text, font, weight, size) => {
+  if (typeof document === "undefined") return text.length * size * 0.6;
+  ctx2d ??= document.createElement("canvas").getContext("2d");
+  if (!ctx2d) return text.length * size * 0.6;
+  ctx2d.font = `${weight} ${size}px "${font}"`;
+  return ctx2d.measureText(text).width;
+};
 import type { Slide, SlideElement } from "@/lib/types";
 import { fileUrl } from "@/lib/util";
 import { fill, type Ctx } from "@/lib/variables";
@@ -19,7 +28,7 @@ export function ElementView({ el, ctx, scale, photos }: { el: SlideElement; ctx:
   };
   if (el.type === "text") {
     const content = fill(el.text, ctx);
-    const size = el.autoFit !== false ? fitFontSize(el, el.uppercase ? content.toUpperCase() : content) : el.size;
+    const size = el.autoFit !== false ? fitFontSize(el, el.uppercase ? content.toUpperCase() : content, measureText) : el.size;
     return (
       <div
         style={{

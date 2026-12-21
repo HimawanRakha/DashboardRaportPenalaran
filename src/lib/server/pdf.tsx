@@ -1,12 +1,31 @@
 /* eslint-disable jsx-a11y/alt-text -- Image dari react-pdf, bukan <img> */
 import "server-only";
 import path from "path";
+import fs from "fs";
+import * as fontkit from "fontkit";
 import { Document, Font, Image, Page, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { Style } from "@react-pdf/types";
-import { FONTS, FONT_KEYS, fitFontSize, nearestWeight } from "../fonts";
+import { FONTS, FONT_KEYS, fitFontSize, nearestWeight, type MeasureText } from "../fonts";
 import type { Period, SlideElement, Staff, Template } from "../types";
 import { fill, type Ctx } from "../variables";
 import { readFile } from "./storage";
+
+// Ukur lebar teks dengan font asli, supaya auto-kecil akurat (react-pdf memotong teks yang tidak muat).
+type FkFont = { unitsPerEm: number; layout: (s: string) => { advanceWidth: number } };
+const fkCache = new Map<string, FkFont | null>();
+const measureText: MeasureText = (text, font, weight, size) => {
+  const file = path.join(process.cwd(), "public", "fonts", FONTS[font].file(weight));
+  if (!fkCache.has(file)) {
+    try {
+      fkCache.set(file, fontkit.create(fs.readFileSync(file)) as unknown as FkFont);
+    } catch {
+      fkCache.set(file, null);
+    }
+  }
+  const f = fkCache.get(file);
+  if (!f) return text.length * size * 0.6;
+  return (f.layout(text).advanceWidth / f.unitsPerEm) * size;
+};
 
 let fontsReady = false;
 function registerFonts() {
@@ -70,7 +89,7 @@ export async function renderRaportPdf(opts: {
     };
     if (el.type === "text") {
       const content = fill(el.text, ctx);
-      const size = el.autoFit !== false ? fitFontSize(el, el.uppercase ? content.toUpperCase() : content) : el.size;
+      const size = el.autoFit !== false ? fitFontSize(el, el.uppercase ? content.toUpperCase() : content, measureText) : el.size;
       return (
         <View
           key={el.id}

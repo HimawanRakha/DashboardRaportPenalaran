@@ -24,29 +24,37 @@ const AVG_CHAR: Record<FontKey, number> = {
   Lora: 0.5,
 };
 
+/** Lebar teks (px) pada ukuran font tertentu; diisi pengukur font asli (server: fontkit, browser: canvas). */
+export type MeasureText = (text: string, font: FontKey, weight: number, size: number) => number;
+
+type FitEl = Pick<TextEl, "font" | "size" | "lineHeight" | "w" | "h"> & { weight?: number };
+
 /** Kecilkan ukuran font sampai teks muat di kotak (sama di preview & PDF). */
-export function fitFontSize(el: Pick<TextEl, "font" | "size" | "lineHeight" | "w" | "h">, text: string): number {
+export function fitFontSize(el: FitEl, text: string, measure?: MeasureText): number {
   let size = el.size;
-  const min = Math.max(8, el.size * 0.45);
-  const avg = AVG_CHAR[el.font] ?? 0.55;
-  const fits = (s: number) => {
-    const perLine = Math.max(1, Math.floor(el.w / (s * avg)));
+  const min = Math.max(6, el.size * 0.35);
+  const weight = nearestWeight(el.font, el.weight ?? 400);
+  // perkiraan kasar bila tidak ada pengukur (huruf tebal lebih lebar)
+  const avg = (AVG_CHAR[el.font] ?? 0.55) * (weight >= 700 ? 1.12 : weight >= 600 ? 1.06 : 1);
+  const width = (s: string, sz: number) => (measure ? measure(s, el.font, weight, sz) : s.length * sz * avg);
+  const maxW = el.w * 0.97; // sedikit ruang aman
+  const fits = (sz: number) => {
     let lines = 0;
     for (const para of text.split("\n")) {
-      // bungkus per kata
-      let cur = 0;
+      let cur = "";
       let l = 1;
-      for (const word of para.split(/\s+/)) {
-        const len = word.length + (cur ? 1 : 0);
-        if (cur + len > perLine && cur > 0) {
+      for (const word of para.split(/\s+/).filter(Boolean)) {
+        if (width(word, sz) > maxW) return false; // satu kata pun tidak muat
+        const next = cur ? cur + " " + word : word;
+        if (cur && width(next, sz) > maxW) {
           l++;
-          cur = word.length;
-        } else cur += len;
+          cur = word;
+        } else cur = next;
       }
       lines += l;
     }
-    return lines * s * el.lineHeight <= el.h;
+    return lines * sz * el.lineHeight <= el.h;
   };
-  while (size > min && !fits(size)) size *= 0.94;
-  return Math.round(size * 10) / 10;
+  while (size > min && !fits(size)) size *= 0.95;
+  return Math.round(Math.max(size, min) * 10) / 10;
 }
