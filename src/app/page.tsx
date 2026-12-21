@@ -1,69 +1,153 @@
-import Image from "next/image";
+"use client";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { api, useData } from "@/lib/client/api";
+import { checkCompleteness } from "@/lib/scoring";
+import type { Department, EmailLog, Period, Score, Staff, Template } from "@/lib/types";
+import { Badge, ErrorBox, Loading, PageHeader, Progress } from "@/components/ui";
+import { defaultPeriodId, PeriodPicker } from "@/components/PeriodPicker";
 
-export default function Home() {
+export default function DashboardPage() {
+  const base = useData(async () => {
+    const [periods, departments, staff, templates] = await Promise.all([
+      api.list<Period>("periods"),
+      api.list<Department>("departments"),
+      api.list<Staff>("staff", { active: true }),
+      api.list<Template>("templates"),
+    ]);
+    return { periods, departments: departments.sort((a, b) => a.sort - b.sort), staff, templates };
+  });
+  const [chosenPeriod, setPeriodId] = useState<string | null>(null);
+  const periodId = chosenPeriod ?? (base.data ? defaultPeriodId(base.data.periods) : null);
+
+  const per = useData(
+    async () => {
+      if (!periodId) return null;
+      const [scores, logs] = await Promise.all([
+        api.list<Score>("scores", { period_id: periodId }),
+        api.list<EmailLog>("email_logs", { period_id: periodId }),
+      ]);
+      return { scores, logs };
+    },
+    [periodId],
+  );
+
+  const period = base.data?.periods.find((p) => p.id === periodId) ?? null;
+
+  const stats = useMemo(() => {
+    if (!base.data || !per.data || !period) return [];
+    return base.data.departments.map((d) => {
+      const staff = base.data!.staff.filter((s) => s.department_id === d.id);
+      let ready = 0, missVal = 0, missKesan = 0, sent = 0;
+      for (const s of staff) {
+        const sc = per.data!.scores.find((x) => x.staff_id === s.id);
+        const c = checkCompleteness(period, d, s, sc);
+        if (c.ready) ready++;
+        if (c.missingValues.length) missVal++;
+        if (c.missingKesan.length) missKesan++;
+        if (per.data!.logs.some((l) => l.staff_id === s.id && l.status !== "failed")) sent++;
+      }
+      const template = base.data!.templates.find((t) => t.id === d.template_id);
+      return { d, total: staff.length, ready, missVal, missKesan, sent, template };
+    });
+  }, [base.data, per.data, period]);
+
+  if (base.loading && !base.data) return <Loading />;
+  if (base.error) return <ErrorBox>{base.error}</ErrorBox>;
+  const { periods, departments, templates } = base.data!;
+
+  if (!periods.length || !departments.length || !templates.length) {
+    return (
+      <>
+        <PageHeader title="Selamat datang 👋" desc="Ikuti langkah berikut untuk mulai membuat raport otomatis." />
+        <div className="grid gap-4 md:grid-cols-3">
+          <Step n={1} done={!!periods.length} title="Buat periode" href="/periode" desc="Mis. Kuartal 1 2026. Atur atribut, bobot, kesan pesan & kata pengantar." />
+          <Step n={2} done={!!templates.length} title="Buat template raport" href="/template" desc="Import PPTX lama atau upload gambar background per slide." />
+          <Step n={3} done={!!departments.length} title="Tambah departemen" href="/departemen" desc="Pilih template & atribut keahlian, lalu import nilai via CSV." />
+        </div>
+      </>
+    );
+  }
+
+  const totals = stats.reduce(
+    (a, s) => ({ total: a.total + s.total, ready: a.ready + s.ready, sent: a.sent + s.sent }),
+    { total: 0, ready: 0, sent: 0 },
+  );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <PageHeader
+        title="Dashboard"
+        desc="Cek kelengkapan nilai & kesan pesan, lalu preview dan kirim raport per departemen."
+        actions={<PeriodPicker periods={periods} value={periodId} onChange={setPeriodId} />}
+      />
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <Stat label="Total staff" value={totals.total} />
+        <Stat label="Data lengkap (siap kirim)" value={`${totals.ready} / ${totals.total}`} />
+        <Stat label="Raport terkirim" value={`${totals.sent} / ${totals.total}`} />
+      </div>
+      {per.loading && !per.data ? (
+        <Loading />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {stats.map(({ d, total, ready, missVal, missKesan, sent, template }) => (
+            <Link key={d.id} href={`/p/${periodId}/d/${d.id}`} className="card group p-5 transition hover:border-brand-300 hover:shadow-md">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold group-hover:text-brand-700">{d.name}</div>
+                  <div className="text-xs text-zinc-500">{total} staff · {template ? template.name : "⚠ belum ada template"}</div>
+                </div>
+                {total === 0 ? (
+                  <Badge>Belum ada staff</Badge>
+                ) : sent === total ? (
+                  <Badge tone="green">Terkirim semua</Badge>
+                ) : ready === total ? (
+                  <Badge tone="brand">Siap kirim</Badge>
+                ) : (
+                  <Badge tone="amber">Belum lengkap</Badge>
+                )}
+              </div>
+              <div className="mt-4 space-y-3 text-xs">
+                <div>
+                  <div className="mb-1 flex justify-between text-zinc-600"><span>Data lengkap</span><span>{ready}/{total}</span></div>
+                  <Progress value={total ? ready / total : 0} />
+                </div>
+                <div>
+                  <div className="mb-1 flex justify-between text-zinc-600"><span>Terkirim</span><span>{sent}/{total}</span></div>
+                  <Progress value={total ? sent / total : 0} tone="green" />
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {missVal > 0 && <Badge tone="red">{missVal} nilai kosong</Badge>}
+                {missKesan > 0 && <Badge tone="red">{missKesan} kesan pesan kosong</Badge>}
+                {!template && <Badge tone="red">Template belum dipilih</Badge>}
+              </div>
+            </Link>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      )}
+    </>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="card p-5">
+      <div className="text-xs text-zinc-500">{label}</div>
+      <div className="mt-1 text-2xl font-semibold">{value}</div>
     </div>
   );
 }
+
+function Step({ n, title, desc, href, done }: { n: number; title: string; desc: string; href: string; done: boolean }) {
+  return (
+    <Link href={href} className={`card p-5 transition hover:shadow-md ${done ? "opacity-60" : ""}`}>
+      <div className={`mb-3 flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${done ? "bg-emerald-100 text-emerald-700" : "bg-brand-100 text-brand-700"}`}>
+        {done ? "✓" : n}
+      </div>
+      <div className="font-semibold">{title}</div>
+      <p className="mt-1 text-sm text-zinc-500">{desc}</p>
+    </Link>
+  );
+}
+
