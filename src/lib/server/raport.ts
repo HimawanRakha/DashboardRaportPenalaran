@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import type { Department, Period, Score, Staff, Template } from "../types";
 import { buildContext } from "../variables";
+import { resolveTemplate } from "../util";
 
 export class UserError extends Error {}
 
@@ -17,10 +18,9 @@ export async function loadRaport(periodId: string, staffId: string, templateId?:
   const deptId = score?.department_id || staff.department_id;
   const dept = await db().get<Department>("departments", deptId);
   if (!dept) throw new UserError("Departemen tidak ditemukan");
-  const tid = templateId || dept.template_id;
-  if (!tid) throw new UserError(`Departemen ${dept.name} belum dipilihkan template raport`);
-  const template = await db().get<Template>("templates", tid);
-  if (!template) throw new UserError("Template tidak ditemukan");
+  let template: Template | null | undefined = templateId ? await db().get<Template>("templates", templateId) : null;
+  if (!template) template = resolveTemplate(dept.template_id, await db().list<Template>("templates"));
+  if (!template) throw new UserError("Belum ada template raport. Buat atau import template dulu.");
   const ctx = buildContext(period, dept, staff, score);
   return { period, staff, dept, score, template, ctx };
 }

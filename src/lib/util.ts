@@ -62,3 +62,16 @@ export const PERIOD_KIND_LABEL: Record<string, string> = {
   FINAL: "Final",
   LAINNYA: "Lainnya",
 };
+
+/**
+ * Template yang dipakai departemen: pilihan departemen, atau (jika belum dipilih)
+ * template default = template yang paling pertama dibuat.
+ */
+export function resolveTemplate<T extends { id: string; created_at: string }>(
+  templateId: string | null | undefined,
+  templates: T[],
+): T | undefined {
+  const chosen = templateId ? templates.find((t) => t.id === templateId) : undefined;
+  if (chosen) return chosen;
+  return [...templates].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+}

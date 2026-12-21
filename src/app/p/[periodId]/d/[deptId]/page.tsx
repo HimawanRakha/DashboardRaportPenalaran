@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { api, useData } from "@/lib/client/api";
 import { allAttributes, checkCompleteness, computeScore } from "@/lib/scoring";
 import type { Department, EmailLog, Period, Score, Staff, Template } from "@/lib/types";
-import { fileUrl, fmtNum, parseNum } from "@/lib/util";
+import { fileUrl, fmtNum, parseNum, resolveTemplate } from "@/lib/util";
 import { CsvImport } from "@/components/CsvImport";
 import { RaportPreview } from "@/components/RaportPreview";
 import { Badge, Empty, ErrorBox, Loading, Modal, PageHeader, Progress, toast } from "@/components/ui";
@@ -24,7 +24,7 @@ export default function DeptPeriodPage() {
       api.list<Score>("scores", { period_id: periodId }),
       api.list<EmailLog>("email_logs", { period_id: periodId, department_id: deptId }),
     ]);
-    const template = dept.template_id ? await api.one<Template>("templates", dept.template_id).catch(() => null) : null;
+    const template = resolveTemplate(dept.template_id, await api.list<Template>("templates")) ?? null;
     const deptScores = scores.filter((s) => s.department_id === deptId);
     const list = staff
       .filter((s) => s.active || deptScores.some((x) => x.staff_id === s.id))
@@ -114,7 +114,7 @@ export default function DeptPeriodPage() {
         desc={
           <>
             {rows.length} staff · {ready.length} data lengkap · {rows.filter((r) => r.sent).length} terkirim · Template:{" "}
-            {template ? <Link className="text-brand-700 hover:underline" href={`/template/${template.id}`}>{template.name}</Link> : <span className="text-red-600">belum dipilih (atur di halaman Departemen)</span>}
+            {template ? <Link className="text-brand-700 hover:underline" href={`/template/${template.id}`}>{template.name}</Link> : <span className="text-red-600">belum ada template (buat di halaman Template)</span>}
           </>
         }
         actions={<CsvImport period={period} dept={dept} staff={data.staff} onDone={reload} />}

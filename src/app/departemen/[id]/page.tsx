@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { api, useData } from "@/lib/client/api";
 import { prepareImage, PHOTO_OPTS } from "@/lib/client/image";
 import type { Department, Staff, Template } from "@/lib/types";
-import { fileUrl, norm } from "@/lib/util";
+import { fileUrl, norm, resolveTemplate } from "@/lib/util";
 import { AttributeList } from "@/components/AttributeList";
 import { ImageUpload } from "@/components/ImageUpload";
 import { Badge, Empty, ErrorBox, Loading, Modal, PageHeader, toast } from "@/components/ui";
@@ -109,7 +109,7 @@ export default function DepartmentPage() {
           <div>
             <label className="label">Template raport</label>
             <select className="input" value={d.template_id ?? ""} onChange={(e) => set({ template_id: e.target.value || null })}>
-              <option value="">— belum dipilih —</option>
+              <option value="">Default ({resolveTemplate(null, data.templates)?.name ?? "belum ada template"})</option>
               {data.templates.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, useData } from "@/lib/client/api";
 import type { Department, Staff, Template } from "@/lib/types";
+import { resolveTemplate } from "@/lib/util";
 import { Badge, Empty, ErrorBox, Loading, Modal, PageHeader, toast } from "@/components/ui";
 
 export default function DepartmentsPage() {
@@ -37,7 +38,7 @@ export default function DepartmentsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {data.departments.map((d) => {
-            const t = data.templates.find((x) => x.id === d.template_id);
+            const t = resolveTemplate(d.template_id, data.templates);
             const n = data.staff.filter((s) => s.department_id === d.id).length;
             return (
               <Link key={d.id} href={`/departemen/${d.id}`} className="card p-5 transition hover:border-brand-300 hover:shadow-md">
@@ -45,7 +46,7 @@ export default function DepartmentsPage() {
                 <div className="text-xs text-zinc-500">Label di raport: {d.label}</div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <Badge>{n} staff</Badge>
-                  <Badge tone={t ? "brand" : "red"}>{t ? t.name : "Belum ada template"}</Badge>
+                  <Badge tone={t ? "brand" : "red"}>{t ? t.name + (d.template_id === t.id ? "" : " (default)") : "Belum ada template"}</Badge>
                   <Badge tone={d.attributes.length ? "zinc" : "amber"}>{d.attributes.length} atribut keahlian</Badge>
                 </div>
               </Link>
